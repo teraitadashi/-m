@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>極悪！3D超難関アスレチック</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #5c94fc; /* レトロゲーム風の青空 */
+            touch-action: none;
+            font-family: 'Courier New', Courier, monospace, 'Segoe UI', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        /* UIオーバーレイ */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        #camera-zone, #joystick-zone {
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: 100%;
+            pointer-events: auto;
+        }
+        #joystick-zone { left: 0; }
+        #camera-zone { right: 0; }
+
+        /* バーチャルジョイスティック */
+        #joystick-base {
+            position: absolute;
+            bottom: 40px;
+            left: 40px;
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.25);
+            border: 3px dashed rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            display: none;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+        }
+
+        #joystick-stick {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 60px;
+            height: 60px;
+            background: #ff4500; /* マリオの帽子カラー赤 */
+            border: 4px solid #fff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+
+        /* ジャンプボタン */
+        #jump-btn {
+            position: absolute;
+            bottom: 40px;
+            right: 40px;
+            width: 90px;
+            height: 90px;
+            background: #ffcc00;
+            border: 4px solid #ffffff;
+            border-radius: 50%;
+            pointer-events: auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 900;
+            font-size: 18px;
+            color: #4a2306;
+            box-shadow: 0 6px 0px #b38f00, 0 10px 15px rgba(0,0,0,0.4);
+            transition: all 0.05s;
+            text-shadow: 1px 1px 0px #fff;
+        }
+        #jump-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0px #b38f00, 0 4px 8px rgba(0,0,0,0.4);
+        }
+
+        /* ステータスバー */
+        #status-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 3px 3px 0px #000;
+            z-index: 10;
+            pointer-events: none;
+            line-height: 1.5;
+        }
+
+        /* サウンドボタン */
+        #sound-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: rgba(0,0,0,0.6);
+            border: 2px solid white;
+            border-radius: 10px;
+            color: white;
+            font-size: 24px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            pointer-events: auto;
+            z-index: 10;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* メッセージボックス */
+        @keyframes popup {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            70% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        #message-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #202020;
+            color: white;
+            padding: 30px 40px;
+            border-radius: 0px; /* ドット絵風に角を立てる */
+            border: 6px double #ffffff;
+            text-align: center;
+            display: none;
+            pointer-events: auto;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.8);
+            z-index: 20;
+            width: 280px;
+        }
+
+        .show-popup {
+            display: block !important;
+            animation: popup 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        #message-content { margin-bottom: 25px; font-family: monospace; }
+
+        #message-btn {
+            padding: 12px 30px;
+            font-size: 20px;
+            background: #ffcc00;
+            color: #000;
+            border: 4px solid #ffffff;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 4px 4px 0px #806000;
+            font-family: monospace;
+        }
+        #message-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #806000;
+        }
+
+        #help-text {
+            position: absolute;
+            bottom: 140px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            text-shadow: 2px 2px 0px #000;
+            font-size: 14px;
+            pointer-events: none;
+            z-index: 10;
+            font-weight: bold;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="game-container"></div>
+    <div id="status-bar">
+        STAGE: <span id="stage-val">1</span><br>
+        DEATHS: <span id="death-val">0</span>
+    </div>
+    
+    <div id="help-text">左側ドラッグ: 移動 / 右側ドラッグ: 視点回転<br>⚠️ 動く床・消える床・回転バーに注意！</div>
+    
+    <div id="ui-layer">
+        <div id="joystick-zone"></div>
+        <div id="camera-zone"></div>
+        <div id="joystick-base"><div id="joystick-stick"></div></div>
+        <div id="jump-btn">A</div>
+        <div id="sound-btn">🔊</div>
+    </div>
+
+    <div id="message-box">
+        <div id="message-content"></div>
+        <button id="message-btn">START</button>
+    </div>
+
+    <script>
+        // --- 8bit 音源（Web Audio API シンセサイザー） ---
+        class RetroAudio {
+            constructor() {
+                this.ctx = null;
+                this.bgmInterval = null;
+                this.isMuted = false;
+                this.bpm = 125;
+                this.bgmSequence = [
+                    // マリオのメインテーマ風フレーズ（簡易再現）
+                    "E5", "E5", "rest", "E5", "rest", "C5", "E5", "rest",
+                    "G5", "rest", "rest", "rest", "G4", "rest", "rest", "rest",
+                    "C5", "rest", "rest", "G4", "rest", "rest", "E4", "rest",
+                    "rest", "A4", "rest", "B4", "rest", "A#4", "A4", "rest",
+                    "G4", "E5", "G5", "A5", "rest", "F5", "G5", "rest",
+                    "E5", "rest", "C5", "D5", "B4", "rest", "rest", "rest"
+                ];
+                this.frequencies = {
+                    "G4": 392.00, "A4": 440.00, "A#4": 466.16, "B4": 493.88,
+                    "C5": 523.25, "D5": 587.33, "E4": 329.63, "E5": 659.25,
+                    "F5": 698.46, "G5": 783.99, "A5": 880.00, "rest": 0
+                };
+                this.step = 0;
+            }
+
+            init() {
+                if (this.ctx) return;
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                this.startBGM();
+            }
+
+            playTone(freq, type, duration, volume = 0.1, delay = 0) {
+                if (!this.ctx || this.isMuted) return;
+                
+                // AudioContextがサスペンドされている場合の回復
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = type; // 'square' (矩形波), 'triangle' (三角波), 'sawtooth'
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+
+                gain.gain.setValueAtTime(volume, this.ctx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(this.ctx.currentTime + delay);
+                osc.stop(this.ctx.currentTime + delay + duration);
+            }
+
+            startBGM() {
+                if (this.bgmInterval) clearInterval(this.bgmInterval);
+                const stepDuration = 60 / this.bpm / 2; // 8分音符基準
+
+                this.bgmInterval = setInterval(() => {
+                    if (this.isMuted) return;
+                    const note = this.bgmSequence[this.step % this.bgmSequence.length];
+                    const freq = this.frequencies[note];
+                    if (freq && freq > 0) {
+                        // プププという可愛い25%デューティ比風の矩形波
+                        this.playTone(freq, 'square', 0.12, 0.04);
+                    }
+                    this.step++;
+                }, stepDuration * 1000);
+            }
+
+            // 効果音：ジャンプ音
+            playJump() {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle'; // やわらかいジャンプ音
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(650, now + 0.18);
+
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            // 効果音：ミス（落下）音
+            playDie() {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+                
+                // 下降していく悲しい音階
+                const notes = [400, 300, 250, 180];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    gain.gain.setValueAtTime(0.08, now + idx * 0.1);
+                    gain.gain.linearRampToValueAtTime(0.001, now + idx * 0.1 + 0.15);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.15);
+                });
+            }
+
+            // 効果音：ステージクリアファンファーレ
+            playClear() {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+                // 明るいCメジャーアルペジオ
+                const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.06, now + idx * 0.08);
+                    gain.gain.linearRampToValueAtTime(0.001, now + idx * 0.08 + 0.3);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.3);
+                });
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                document.getElementById('sound-btn').innerText = this.isMuted ? "🔇" : "🔊";
+            }
+        }
+
+        const audio = new RetroAudio();
+
+
+        // --- ゲームメインロジック ---
+        let scene, camera, renderer;
+        let playerGroup, playerCollider;
+        let platforms = [];
+        let hazards = []; // 回転バーなどの敵キャラ・障害物
+        
+        // 物理パラメータ
+        const velocity = new THREE.Vector3();
+        let isGrounded = false;
+        let activePlatform = null; // 現在乗っている足場
+        const gravity = -0.015;
+        const jumpForce = 0.34;
+        const moveSpeed = 0.13; 
+        const spawnPoint = new THREE.Vector3(0, 6, 0);
+
+        // 状態管理
+        let moveJoystick = { x: 0, y: 0, active: false };
+        let cameraAngle = { theta: Math.PI, phi: Math.PI / 4 };
+        let isGameOver = false;
+        let isGoal = false;
+        let currentStage = 1;
+        let deathCount = 0;
+
+        // アニメーション用
+        let globalTime = 0;
+        let walkTime = 0;
+        let leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot;
+        let particleSystem = null;
+        let confettiTime = 0;
+
+        window.onload = () => {
+            showStartPopup("STAGE 1<br>アスレチックスタート！", "START");
+        };
+
+        function showStartPopup(text, btnText) {
+            const msgBox = document.getElementById('message-box');
+            document.getElementById('message-content').innerHTML = `
+                <div style="font-size:20px; font-weight:bold; margin-bottom:10px;">${text}</div>
+            `;
+            const btn = document.getElementById('message-btn');
+            btn.innerText = btnText;
+            
+            // 初回クリック時にオーディオ初期化
+            const onClick = () => {
+                audio.init();
+                msgBox.style.display = 'none';
+                msgBox.className = "";
+                if(isGameOver) {
+                    resetGame();
+                } else {
+                    initGame();
+                }
+                btn.removeEventListener('click', onClick);
+            };
+            btn.addEventListener('click', onClick);
+            msgBox.className = "show-popup";
+        }
+
+        function initGame() {
+            const container = document.getElementById('game-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x5c94fc); // マリオブルー
+            scene.fog = new THREE.Fog(0x5c94fc, 25, 110);
+
+            camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // 環境光と直射光
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+            dirLight.position.set(30, 60, 20);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.top = 60;
+            dirLight.shadow.camera.bottom = -60;
+            dirLight.shadow.camera.left = -60;
+            dirLight.shadow.camera.right = 60;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            createPlayer();
+            generateStage();
+            setupControls();
+
+            // アニメーションループ開始
+            animate();
+        }
+
+        function createPlayer() {
+            // コリジョン用ダミー
+            const colliderGeo = new THREE.BoxGeometry(0.8, 2.2, 0.8);
+            const colliderMat = new THREE.MeshBasicMaterial({ visible: false });
+            playerCollider = new THREE.Mesh(colliderGeo, colliderMat);
+            playerCollider.position.copy(spawnPoint);
+            scene.add(playerCollider);
+
+            playerGroup = new THREE.Group();
+            scene.add(playerGroup);
+
+            // 赤い帽子とツナギ風のマリオ風レトロスタイル
+            const skinMat = new THREE.MeshLambertMaterial({ color: 0xffdbac });
+            const redMat = new THREE.MeshLambertMaterial({ color: 0xe52521 }); // 赤帽、赤シャツ
+            const blueMat = new THREE.MeshLambertMaterial({ color: 0x002fbe }); // 青いズボン
+            const brownMat = new THREE.MeshLambertMaterial({ color: 0x7a4a15 }); // 靴、髪
+
+            // 胴体
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.5), redMat);
+            torso.position.y = 1.2;
+            torso.castShadow = true;
+            playerGroup.add(torso);
+
+            // オーバーオール（サスペンダー表現）
+            const suspL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.12, 0.52), blueMat);
+            suspL.position.set(-0.25, 1.2, 0);
+            const suspR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.12, 0.52), blueMat);
+            suspR.position.set(0.25, 1.2, 0);
+            playerGroup.add(suspL, suspR);
+
+            // 頭部
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), skinMat);
+            head.position.y = 2.0;
+            head.castShadow = true;
+            playerGroup.add(head);
+
+            // 帽子
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.2, 0.75), redMat);
+            cap.position.y = 2.35;
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.3), redMat);
+            visor.position.set(0, 2.28, 0.25);
+            playerGroup.add(cap, visor);
+
+            // 腕
+            leftArmPivot = new THREE.Group();
+            leftArmPivot.position.set(-0.65, 1.6, 0);
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), redMat);
+            leftArm.position.y = -0.3;
+            leftArm.castShadow = true;
+            leftArmPivot.add(leftArm);
+            playerGroup.add(leftArmPivot);
+
+            rightArmPivot = new THREE.Group();
+            rightArmPivot.position.set(0.65, 1.6, 0);
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), redMat);
+            rightArm.position.y = -0.3;
+            rightArm.castShadow = true;
+            rightArmPivot.add(rightArm);
+            playerGroup.add(rightArmPivot);
+
+            // 脚
+            leftLegPivot = new THREE.Group();
+            leftLegPivot.position.set(-0.25, 0.7, 0);
+            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.7, 0.35), blueMat);
+            leftLeg.position.y = -0.35;
+            leftLeg.castShadow = true;
+            leftLegPivot.add(leftLeg);
+            // 靴
+            const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.2, 0.55), brownMat);
+            leftBoot.position.set(0, -0.7, 0.05);
+            leftLegPivot.add(leftBoot);
+            playerGroup.add(leftLegPivot);
+
+            rightLegPivot = new THREE.Group();
+            rightLegPivot.position.set(0.25, 0.7, 0);
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.7, 0.35), blueMat);
+            rightLeg.position.y = -0.35;
+            rightLeg.castShadow = true;
+            rightLegPivot.add(rightLeg);
+            // 靴
+            const rightBoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.2, 0.55), brownMat);
+            rightBoot.position.set(0, -0.7, 0.05);
+            rightLegPivot.add(rightBoot);
+            playerGroup.add(rightLegPivot);
+        }
+
+        // --- コース設計（難易度調整） ---
+        function generateStage() {
+            // 古い足場を完全に削除
+            platforms.forEach(p => scene.remove(p.mesh));
+            platforms = [];
+            hazards.forEach(h => {
+                scene.remove(h.mesh);
+                if(h.bar) scene.remove(h.bar);
+            });
+            hazards = [];
+
+            let currentX = 0, currentY = 0, currentZ = 0;
+
+            // 1. スタート地点（安全な大床）
+            createPlatform(currentX, currentY, currentZ, 10, 1.5, 10, 0x2ecc71, 'safe'); 
+
+            // ステージに応じた足場数（進むほど長くなる）
+            const platformCount = 10 + currentStage * 4;
+
+            for (let i = 0; i < platformCount; i++) {
+                // 進行方向に合わせてZを減少させていく
+                let stepZ = Math.random() * 2 + 4.5 + (currentStage * 0.2); // ステージが上がると少し遠くなる
+                let stepX = (Math.random() - 0.5) * 8;
+                let stepY = (Math.random() - 0.5) * 3;
+
+                currentZ -= stepZ;
+                currentX += stepX;
+                currentY += stepY;
+
+                // 範囲制限
+                currentX = Math.max(-12, Math.min(12, currentX));
+
+                // ギミック選択（1: 通常, 2: 動く床, 3: 消える床, 4: 極細一本道, 5: 回転障害物つき）
+                let r = Math.random();
+                let type = 'normal';
+                let color = 0x95a5a6; // 通常はグレー
+                let w = 3.5, d = 3.5;
+
+                if (i === 0) {
+                    type = 'normal'; // 最初は普通の足場
+                } else if (r < 0.25) {
+                    type = 'moving'; // 青い動く床
+                    color = 0x3498db;
+                    w = 3.0; d = 3.0;
+                } else if (r < 0.50) {
+                    type = 'disappearing'; // 赤い消える床
+                    color = 0xe74c3c;
+                    w = 2.8; d = 2.8;
+                } else if (r < 0.75) {
+                    type = 'balance'; // 細い一本道
+                    color = 0xd35400;
+                    w = 1.0; d = 5.0; // 細長い
+                } else {
+                    type = 'hazard_base'; // 回転バー付き足場（オレンジ色）
+                    color = 0xe67e22;
+                    w = 4.0; d = 4.0;
+                }
+
+                // プラットフォーム生成
+                const p = createPlatform(currentX, currentY, currentZ, w, 1, d, color, type);
+
+                // 各ギミック特有の初期データ設定
+                if (type === 'moving') {
+                    p.moveAxis = Math.random() > 0.5 ? 'x' : 'y';
+                    p.moveRange = Math.random() * 3 + 2.5;
+                    p.moveSpeed = 0.015 + (currentStage * 0.003);
+                    p.initialPos = p.mesh.position.clone();
+                    p.lastPos = p.mesh.position.clone();
+                } else if (type === 'disappearing') {
+                    p.disappearTimer = 0;
+                    p.disappearState = 'active'; // active, blinking, invisible, respawning
+                    p.contacted = false; // プレイヤーが触れたら作動
+                } else if (type === 'hazard_base') {
+                    // 回転するバーを追加
+                    const barGeo = new THREE.BoxGeometry(3.6, 0.4, 0.4);
+                    const barMat = new THREE.MeshLambertMaterial({ color: 0xf1c40f }); // 金色/黄色バー
+                    const barMesh = new THREE.Mesh(barGeo, barMat);
+                    barMesh.position.set(currentX, currentY + 0.8, currentZ);
+                    barMesh.castShadow = true;
+                    scene.add(barMesh);
+
+                    hazards.push({
+                        mesh: barMesh,
+                        basePlatform: p,
+                        rotSpeed: (0.02 + Math.random() * 0.02) * (Math.random() > 0.5 ? 1 : -1)
+                    });
+                }
+            }
+
+            // 最終ゴール（金色の大きな床）
+            currentZ -= 7;
+            createPlatform(currentX, currentY, currentZ, 12, 1.5, 12, 0xf1c40f, 'goal');
+        }
+
+        function createPlatform(x, y, z, w, h, d, color, type) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mat = new THREE.MeshLambertMaterial({ color: color });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.receiveShadow = true;
+            mesh.castShadow = true;
+            scene.add(mesh);
+            
+            mesh.geometry.computeBoundingBox();
+            const box = new THREE.Box3();
+            
+            const platformObj = { mesh, type, box, size: {w, h, d}, originalColor: color };
+            platforms.push(platformObj);
+            return platformObj;
+        }
+
+        // --- コントローラー設定 ---
+        function setupControls() {
+            const joystickZone = document.getElementById('joystick-zone');
+            const joystickBase = document.getElementById('joystick-base');
+            const joystickStick = document.getElementById('joystick-stick');
+            const soundBtn = document.getElementById('sound-btn');
+            let joystickOrigin = { x: 0, y: 0 };
+            
+            // ジョイスティック操作
+            joystickZone.addEventListener('touchstart', (e) => {
+                if(isGameOver) return;
+                const touch = e.changedTouches[0];
+                if(!touch) return;
+                
+                // タッチされた場所にジョイスティックを表示
+                joystickOrigin = { x: touch.clientX, y: touch.clientY };
+                joystickBase.style.display = 'block';
+                joystickBase.style.left = `${joystickOrigin.x}px`;
+                joystickBase.style.top = `${joystickOrigin.y}px`;
+                joystickStick.style.transform = `translate(-50%, -50%)`;
+                moveJoystick.active = true;
+                
+                audio.init(); // ブラウザ自動再生制限対策
+                e.preventDefault();
+            }, {passive: false});
+
+            joystickZone.addEventListener('touchmove', (e) => {
+                if (!moveJoystick.active || isGameOver) return;
+                const touch = e.touches[0] || e.changedTouches[0];
+                if(!touch) return;
+                
+                let deltaX = touch.clientX - joystickOrigin.x;
+                let deltaY = touch.clientY - joystickOrigin.y;
+                const maxRadius = 45;
+                const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                
+                if (distance > maxRadius) {
+                    const ratio = maxRadius / distance;
+                    deltaX *= ratio; deltaY *= ratio;
+                }
+                
+                joystickStick.style.transform = `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px))`;
+                moveJoystick.x = deltaX / maxRadius;
+                moveJoystick.y = deltaY / maxRadius;
+                e.preventDefault();
+            }, {passive: false});
+
+            const endJoystick = (e) => {
+                moveJoystick.active = false; 
+                moveJoystick.x = 0; 
+                moveJoystick.y = 0;
+                joystickBase.style.display = 'none'; 
+                if(e) e.preventDefault();
+            };
+            joystickZone.addEventListener('touchend', endJoystick, {passive: false});
+            joystickZone.addEventListener('touchcancel', endJoystick, {passive: false});
+
+            // カメラ操作
+            const cameraZone = document.getElementById('camera-zone');
+            let lastTouch = null;
+            cameraZone.addEventListener('touchstart', (e) => {
+                if(isGameOver && !isGoal) return; 
+                const touch = e.changedTouches[0];
+                if(!touch) return;
+                lastTouch = { x: touch.clientX, y: touch.clientY };
+                audio.init();
+                e.preventDefault();
+            }, {passive: false});
+
+            cameraZone.addEventListener('touchmove', (e) => {
+                if (!lastTouch || isGoal) return;
+                const touch = e.changedTouches[0];
+                if(!touch) return;
+                
+                cameraAngle.theta -= (touch.clientX - lastTouch.x) * 0.008;
+                cameraAngle.phi -= (touch.clientY - lastTouch.y) * 0.008;
+                cameraAngle.phi = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, cameraAngle.phi));
+                lastTouch = { x: touch.clientX, y: touch.clientY };
+                e.preventDefault();
+            }, {passive: false});
+            
+            const endCamera = (e) => { lastTouch = null; if(e) e.preventDefault(); };
+            cameraZone.addEventListener('touchend', endCamera, {passive: false});
+            cameraZone.addEventListener('touchcancel', endCamera, {passive: false});
+
+            // ジャンプボタン (A)
+            document.getElementById('jump-btn').addEventListener('touchstart', (e) => {
+                if (isGrounded && !isGameOver) { 
+                    velocity.y = jumpForce; 
+                    isGrounded = false; 
+                    activePlatform = null;
+                    audio.playJump();
+                }
+                e.preventDefault();
+            }, {passive: false});
+
+            // サウンドボタン
+            soundBtn.addEventListener('click', (e) => {
+                audio.init();
+                audio.toggleMute();
+                e.stopPropagation();
+            });
+
+            // ウィンドウサイズ変更対応
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // --- 物理＆ギミックアップデート ---
+        function updatePlatformsAndHazards() {
+            globalTime += 0.03;
+
+            platforms.forEach(p => {
+                if (p.type === 'moving') {
+                    // 前回位置を保持（プレイヤー追従用）
+                    p.lastPos.copy(p.mesh.position);
+
+                    // 往復運動
+                    if (p.moveAxis === 'x') {
+                        p.mesh.position.x = p.initialPos.x + Math.sin(globalTime * p.moveSpeed * 100) * p.moveRange;
+                    } else if (p.moveAxis === 'y') {
+                        p.mesh.position.y = p.initialPos.y + Math.sin(globalTime * p.moveSpeed * 100) * (p.moveRange * 0.6);
+                    }
+                }
+
+                // 消える床ロジック
+                if (p.type === 'disappearing' && p.contacted) {
+                    p.disappearTimer += 1;
+                    
+                    if (p.disappearTimer < 35) {
+                        // 乗って少ししたら点滅開始
+                        p.disappearState = 'blinking';
+                        const flash = Math.floor(p.disappearTimer / 4) % 2 === 0;
+                        p.mesh.material.color.setHex(flash ? 0xffffff : p.originalColor);
+                    } else if (p.disappearTimer < 100) {
+                        // 完全に消滅（コリジョンも外す）
+                        p.disappearState = 'invisible';
+                        p.mesh.visible = false;
+                        if (activePlatform === p) {
+                            isGrounded = false;
+                            activePlatform = null;
+                        }
+                    } else {
+                        // 復活
+                        p.disappearState = 'active';
+                        p.mesh.visible = true;
+                        p.mesh.material.color.setHex(p.originalColor);
+                        p.contacted = false;
+                        p.disappearTimer = 0;
+                    }
+                }
+            });
+
+            // 回転バー障害物
+            hazards.forEach(h => {
+                // 土台の位置に常に合わせる
+                h.mesh.position.x = h.basePlatform.mesh.position.x;
+                h.mesh.position.y = h.basePlatform.mesh.position.y + 0.8;
+                h.mesh.position.z = h.basePlatform.mesh.position.z;
+
+                h.mesh.rotation.y += h.rotSpeed;
+
+                // プレイヤーとの当たり判定 (回転バー)
+                if (!isGameOver) {
+                    const playerBox = new THREE.Box3().setFromObject(playerCollider);
+                    const barBox = new THREE.Box3().setFromObject(h.mesh);
+                    if (playerBox.intersectsBox(barBox)) {
+                        // 弾き飛ばされる物理ベクトルを適用してミスにする
+                        const pushDir = new THREE.Vector3().subVectors(playerCollider.position, h.mesh.position).normalize();
+                        velocity.x = pushDir.x * 0.3;
+                        velocity.z = pushDir.z * 0.3;
+                        velocity.y = 0.15; // 浮き上がる
+                        die();
+                    }
+                }
+            });
+        }
+
+        // 接地＆コリジョン判定
+        const colliderBox = new THREE.Box3();
+        function checkCollisions() {
+            colliderBox.setFromObject(playerCollider);
+            colliderBox.min.y -= 0.1; // 足下の判定を拡張
+            
+            let onAnyFloor = false;
+
+            for (let p of platforms) {
+                // 消えている床はコリジョンを無視
+                if (p.type === 'disappearing' && p.disappearState === 'invisible') {
+                    continue;
+                }
+
+                p.box.setFromObject(p.mesh);
+                if (colliderBox.intersectsBox(p.box)) {
+                    // 足下に床があるか（落下中で、かつプレイヤーの足が床の天面付近にある場合）
+                    if (velocity.y <= 0 && playerCollider.position.y > p.box.max.y - 0.2) {
+                        velocity.y = 0;
+                        playerCollider.position.y = p.box.max.y + 1.1; 
+                        isGrounded = true;
+                        onAnyFloor = true;
+                        activePlatform = p;
+
+                        // 消える床に接触開始
+                        if (p.type === 'disappearing' && !p.contacted) {
+                            p.contacted = true;
+                        }
+
+                        // ゴール判定
+                        if (p.type === 'goal') win();
+                    }
+                }
+            }
+
+            if (!onAnyFloor) {
+                isGrounded = false;
+                activePlatform = null;
+            }
+        }
+
+        // 動く床に乗っている際、床の移動差分をプレイヤーに加算する
+        function applyPlatformMovement() {
+            if (isGrounded && activePlatform && activePlatform.type === 'moving') {
+                const deltaMovement = new THREE.Vector3().subVectors(activePlatform.mesh.position, activePlatform.lastPos);
+                playerCollider.position.add(deltaMovement);
+            }
+        }
+
+        // キャラクターモデルの移動・姿勢アニメーション
+        function updatePlayerAnimation(speed) {
+            // コライダーの座標をモデルグループに同期
+            playerGroup.position.set(playerCollider.position.x, playerCollider.position.y - 1.1, playerCollider.position.z);
+
+            if (!isGoal) {
+                if (speed > 0.01) { 
+                    walkTime += 0.22;
+                    const swing = Math.sin(walkTime) * 0.9;
+                    leftArmPivot.rotation.x = -swing; 
+                    rightArmPivot.rotation.x = swing;
+                    leftLegPivot.rotation.x = swing; 
+                    rightLegPivot.rotation.x = -swing;
+                    
+                    // 進んでいる方向を向く
+                    const targetPos = new THREE.Vector3(playerGroup.position.x + velocity.x, playerGroup.position.y, playerGroup.position.z + velocity.z);
+                    playerGroup.lookAt(targetPos);
+                } else {
+                    walkTime = 0;
+                    leftArmPivot.rotation.x = 0; 
+                    rightArmPivot.rotation.x = 0;
+                    leftLegPivot.rotation.x = 0; 
+                    rightLegPivot.rotation.x = 0;
+                }
+                
+                // ジャンプ中のポーズ
+                if (!isGrounded) {
+                    leftArmPivot.rotation.x = -Math.PI / 3;
+                    rightArmPivot.rotation.x = -Math.PI / 3;
+                    leftLegPivot.rotation.x = 0.3;
+                    rightLegPivot.rotation.x = -0.3;
+                }
+            } else {
+                // ゴール時の万歳クルクルポーズ
+                playerGroup.lookAt(camera.position.x, playerGroup.position.y, camera.position.z);
+            }
+        }
+
+        // パーティクル演出 (クラッカー)
+        function createConfetti() {
+            if(particleSystem) scene.remove(particleSystem);
+            const particleCount = 450;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+            const velocities = [];
+
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = playerCollider.position.x + (Math.random() - 0.5) * 12;
+                positions[i * 3 + 1] = playerCollider.position.y + 4 + Math.random() * 8;
+                positions[i * 3 + 2] = playerCollider.position.z + (Math.random() - 0.5) * 12;
+
+                const color = new THREE.Color();
+                color.setHSL(Math.random(), 1.0, 0.5);
+                colors[i * 3] = color.r;
+                colors[i * 3 + 1] = color.g;
+                colors[i * 3 + 2] = color.b;
+
+                velocities.push({
+                    x: (Math.random() - 0.5) * 0.08,
+                    y: -Math.random() * 0.07 - 0.04,
+                    z: (Math.random() - 0.5) * 0.08
+                });
+            }
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const material = new THREE.PointsMaterial({ size: 0.35, vertexColors: true, transparent: true, opacity: 0.9 });
+            particleSystem = new THREE.Points(geometry, material);
+            particleSystem.userData = { velocities: velocities };
+            scene.add(particleSystem);
+        }
+
+        function updateConfetti() {
+            if (!particleSystem) return;
+            const positions = particleSystem.geometry.attributes.position.array;
+            const velocities = particleSystem.userData.velocities;
+            for (let i = 0; i < velocities.length; i++) {
+                positions[i * 3] += velocities[i].x;
+                positions[i * 3 + 1] += velocities[i].y;
+                positions[i * 3 + 2] += velocities[i].z;
+                positions[i * 3] += Math.sin(confettiTime + i) * 0.03;
+                
+                // 落下リセット
+                if (positions[i * 3 + 1] < playerCollider.position.y - 4) {
+                    positions[i * 3 + 1] = playerCollider.position.y + 8;
+                }
+            }
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+            confettiTime += 0.04;
+        }
+
+        // --- ゲームオーバー・クリア処理 ---
+        function die() {
+            if(isGameOver) return;
+            isGameOver = true;
+            isGoal = false;
+            deathCount++;
+            document.getElementById('death-val').innerText = deathCount;
+
+            audio.playDie();
+
+            setTimeout(() => {
+                const msgBox = document.getElementById('message-box');
+                document.getElementById('message-content').innerHTML = `
+                    <div style="font-size:26px; color:#ff3b30; font-weight:bold; text-shadow:2px 2px 0px #000; margin-bottom:10px;">💥 落下 💥</div>
+                    <div style="font-size:15px; line-height:1.4;">おっと！奈落へ落ちてしまった！ステージを再構築します。</div>
+                `;
+                document.getElementById('message-btn').innerText = "リトライ";
+                
+                const onClick = () => {
+                    msgBox.style.display = 'none';
+                    msgBox.className = "";
+                    resetGame();
+                    document.getElementById('message-btn').removeEventListener('click', onClick);
+                };
+                document.getElementById('message-btn').addEventListener('click', onClick);
+                msgBox.className = "show-popup";
+            }, 600);
+        }
+
+        function win() {
+            if(isGameOver) return;
+            isGameOver = true;
+            isGoal = true;
+            
+            // バンザイポーズ
+            leftArmPivot.rotation.x = 0; leftArmPivot.rotation.z = Math.PI - 0.2; 
+            rightArmPivot.rotation.x = 0; rightArmPivot.rotation.z = -(Math.PI - 0.2);
+            leftLegPivot.rotation.x = 0; rightLegPivot.rotation.x = 0;
+
+            audio.playClear();
+            createConfetti();
+            
+            setTimeout(() => {
+                const msgBox = document.getElementById('message-box');
+                currentStage++;
+                
+                document.getElementById('message-content').innerHTML = `
+                    <div style="font-size:32px; color:#ffcc00; text-shadow: 2px 2px 0px #000, 0 0 8px #ffaa00; margin-bottom: 12px; font-weight:bold;">
+                        🏆 STAGE CLEAR!
+                    </div>
+                    <div style="font-size:16px; line-height:1.5;">お見事！ステージクリア！<br>次はもっと難しくなるぞ！</div>
+                `;
+                document.getElementById('message-btn').innerText = `STAGE ${currentStage} へ`;
+                
+                const onClick = () => {
+                    msgBox.style.display = 'none';
+                    msgBox.className = "";
+                    document.getElementById('stage-val').innerText = currentStage;
+                    resetGame();
+                    document.getElementById('message-btn').removeEventListener('click', onClick);
+                };
+                document.getElementById('message-btn').addEventListener('click', onClick);
+                msgBox.className = "show-popup";
+            }, 1000);
+        }
+
+        function resetGame() {
+            if (particleSystem) { scene.remove(particleSystem); particleSystem = null; }
+
+            generateStage();
+            playerCollider.position.copy(spawnPoint);
+            velocity.set(0, 0, 0);
+            cameraAngle = { theta: Math.PI, phi: Math.PI / 4 };
+            isGameOver = false;
+            isGoal = false;
+
+            leftArmPivot.rotation.z = 0; rightArmPivot.rotation.z = 0;
+        }
+
+        // --- メインアニメーションループ ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // ギミックと床のアップデート
+            updatePlatformsAndHazards();
+
+            if (!isGameOver) {
+                // ジョイスティックによる移動ベクトル算出
+                if (moveJoystick.active) {
+                    const camEuler = new THREE.Euler(0, cameraAngle.theta, 0);
+                    const moveVec = new THREE.Vector3(moveJoystick.x, 0, moveJoystick.y);
+                    moveVec.applyEuler(camEuler);
+                    
+                    velocity.x = moveVec.x * moveSpeed; 
+                    velocity.z = moveVec.z * moveSpeed;
+                } else {
+                    velocity.x *= 0.75; 
+                    velocity.z *= 0.75;
+                }
+                
+                // 重力適用
+                velocity.y += gravity;
+                
+                // 位置加算
+                playerCollider.position.x += velocity.x;
+                playerCollider.position.y += velocity.y;
+                playerCollider.position.z += velocity.z;
+
+                // コリジョンと移動床の同期
+                checkCollisions();
+                applyPlatformMovement();
+
+                // 落下判定
+                if (playerCollider.position.y < -18) {
+                    die();
+                }
+                
+                const currentSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+                updatePlayerAnimation(currentSpeed);
+            } else if (isGoal) {
+                // ゴール時のカメラ旋回演出
+                cameraAngle.theta -= 0.015;
+                updateConfetti();
+                updatePlayerAnimation(0); 
+            }
+
+            // カメラの位置追従（三人称視点）
+            const distance = 8.5;
+            const targetCamX = playerCollider.position.x + distance * Math.sin(cameraAngle.phi) * Math.sin(cameraAngle.theta);
+            const targetCamY = playerCollider.position.y + distance * Math.cos(cameraAngle.phi);
+            const targetCamZ = playerCollider.position.z + distance * Math.sin(cameraAngle.phi) * Math.cos(cameraAngle.theta);
+            
+            if(!isNaN(targetCamX) && !isNaN(targetCamY) && !isNaN(targetCamZ)) {
+                camera.position.set(targetCamX, targetCamY + 1.8, targetCamZ);
+                camera.lookAt(playerCollider.position.x, playerCollider.position.y + 0.8, playerCollider.position.z);
+            }
+
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
